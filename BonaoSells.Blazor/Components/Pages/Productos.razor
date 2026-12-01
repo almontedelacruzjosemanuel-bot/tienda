@@ -1,0 +1,171 @@
+@page "/productos"
+@using BonaoSells.Application.DTOs
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Productos</PageTitle>
+
+@if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">📦 Productos</h4>
+    <button class="btn btn-sm btn-primary" @onclick="Nuevo">+ Nuevo</button>
+</div>
+
+@if (mensaje != null)
+{
+    <div class="alert alert-@tipoMensaje alert-dismissible py-2">@mensaje
+        <button class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mb-3 border-0 shadow-sm">
+        <div class="card-body">
+            <h6>@(editando?.ProductoId > 0 ? "Editar" : "Nuevo") Producto</h6>
+            <EditForm Model="editando" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <label class="form-label">Nombre</label>
+                        <InputText @bind-Value="editando!.Nombre" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">SKU</label>
+                        <InputText @bind-Value="editando!.Sku" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Categoría</label>
+                        <InputSelect @bind-Value="editando!.CategoriaId" class="form-select form-select-sm">
+                            <option value="0">-- Seleccionar --</option>
+                            @foreach (var c in categorias)
+                            { <option value="@c.CategoriaId">@c.Nombre</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Marca</label>
+                        <InputSelect @bind-Value="editando!.MarcaId" class="form-select form-select-sm">
+                            <option value="0">-- Seleccionar --</option>
+                            @foreach (var m in marcas)
+                            { <option value="@m.MarcaId">@m.Nombre</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label">Costo</label>
+                        <InputNumber @bind-Value="editando!.Costo" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label">Precio</label>
+                        <InputNumber @bind-Value="editando!.Precio" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-1">
+                        <label class="form-label">Stock</label>
+                        <InputNumber @bind-Value="editando!.Stock" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Descripción</label>
+                        <InputTextArea @bind-Value="editando!.Descripcion" class="form-control form-control-sm" rows="2" />
+                    </div>
+                    <div class="col-12 d-flex gap-1">
+                        <button type="submit" class="btn btn-sm btn-success">Guardar</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (lista == null)
+{
+    <p class="text-muted"><em>Cargando...</em></p>
+}
+else if (lista.Count == 0)
+{
+    <p class="text-muted">No hay productos registrados.</p>
+}
+else
+{
+    <table class="table table-sm table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th><th>SKU</th><th>Nombre</th><th>Categoría</th><th>Marca</th>
+                <th class="text-end">Costo</th><th class="text-end">Precio</th><th class="text-center">Stock</th><th style="width:110px"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in lista)
+            {
+                <tr>
+                    <td>@p.ProductoId</td>
+                    <td><code>@p.Sku</code></td>
+                    <td>@p.Nombre</td>
+                    <td>@(categorias.FirstOrDefault(c => c.CategoriaId == p.CategoriaId)?.Nombre ?? "-")</td>
+                    <td>@(marcas.FirstOrDefault(m => m.MarcaId == p.MarcaId)?.Nombre ?? "-")</td>
+                    <td class="text-end">@p.Costo.ToString("N2")</td>
+                    <td class="text-end">@p.Precio.ToString("N2")</td>
+                    <td class="text-center @(p.Stock <= p.PuntoReorden ? "text-danger fw-bold" : "")">@p.Stock</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary py-0 px-1 me-1" @onclick="() => Editar(p)">✏️</button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-1" @onclick="() => Eliminar(p.ProductoId)">🗑️</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<ProductoDto>? lista;
+    List<CategoriaDto> categorias = [];
+    List<MarcaDto> marcas = [];
+    ProductoDto? editando;
+    bool mostrarFormulario;
+    string? mensaje;
+    string tipoMensaje = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+        await Task.WhenAll(Cargar(), CargarAuxiliares());
+    }
+
+    async Task Cargar() => lista = await Api.GetProductosAsync() ?? [];
+    async Task CargarAuxiliares()
+    {
+        categorias = await Api.GetCategoriasAsync() ?? [];
+        marcas = await Api.GetMarcasAsync() ?? [];
+    }
+
+    void Nuevo() { editando = new(); mostrarFormulario = true; }
+
+    void Editar(ProductoDto p) { editando = new()
+    {
+        ProductoId = p.ProductoId, Nombre = p.Nombre, Sku = p.Sku, Descripcion = p.Descripcion,
+        CategoriaId = p.CategoriaId, MarcaId = p.MarcaId, Costo = p.Costo, Precio = p.Precio,
+        Stock = p.Stock, PuntoReorden = p.PuntoReorden, Garantia = p.Garantia, Itbis = p.Itbis, MargenGanancia = p.MargenGanancia
+    }; mostrarFormulario = true; }
+
+    void Cancelar() { editando = null; mostrarFormulario = false; }
+
+    async Task Guardar()
+    {
+        HttpResponseMessage res = editando!.ProductoId > 0
+            ? await Api.UpdateProductoAsync(editando.ProductoId, editando)
+            : await Api.CreateProductoAsync(editando);
+        if (res.IsSuccessStatusCode) { Mostrar("Guardado correctamente."); Cancelar(); await Cargar(); }
+        else Mostrar("Error al guardar.", "danger");
+    }
+
+    async Task Eliminar(int id)
+    {
+        var res = await Api.DeleteProductoAsync(id);
+        if (res.IsSuccessStatusCode) { Mostrar("Eliminado."); await Cargar(); }
+        else Mostrar("No se pudo eliminar.", "danger");
+    }
+
+    void Mostrar(string msg, string tipo = "success") { mensaje = msg; tipoMensaje = tipo; }
+}

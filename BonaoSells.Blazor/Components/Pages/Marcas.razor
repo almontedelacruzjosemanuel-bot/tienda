@@ -1,0 +1,113 @@
+@page "/marcas"
+@using BonaoSells.Application.DTOs
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Marcas</PageTitle>
+
+@if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">🏷️ Marcas</h4>
+    <button class="btn btn-sm btn-primary" @onclick="Nuevo">+ Nueva</button>
+</div>
+
+@if (mensaje != null)
+{
+    <div class="alert alert-@tipoMensaje alert-dismissible py-2">@mensaje
+        <button class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mb-3 border-0 shadow-sm">
+        <div class="card-body">
+            <h6>@(editando?.MarcaId > 0 ? "Editar" : "Nueva") Marca</h6>
+            <EditForm Model="editando" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <div class="row g-2">
+                    <div class="col-md-3"><label class="form-label">Nombre</label>
+                        <InputText @bind-Value="editando!.Nombre" class="form-control form-control-sm" /></div>
+                    <div class="col-md-3"><label class="form-label">País Origen</label>
+                        <InputText @bind-Value="editando!.PaisOrigen" class="form-control form-control-sm" /></div>
+                    <div class="col-md-4"><label class="form-label">Sitio Web</label>
+                        <InputText @bind-Value="editando!.SitioWeb" class="form-control form-control-sm" /></div>
+                    <div class="col-md-2 d-flex align-items-end gap-1">
+                        <button type="submit" class="btn btn-sm btn-success">Guardar</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (lista == null)
+{
+    <p class="text-muted"><em>Cargando...</em></p>
+}
+else if (lista.Count == 0)
+{
+    <p class="text-muted">No hay marcas registradas.</p>
+}
+else
+{
+    <table class="table table-sm table-hover">
+        <thead class="table-dark">
+            <tr><th>#</th><th>Nombre</th><th>País</th><th>Sitio Web</th><th style="width:110px"></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var m in lista)
+            {
+                <tr>
+                    <td>@m.MarcaId</td><td>@m.Nombre</td><td>@m.PaisOrigen</td>
+                    <td>@if (!string.IsNullOrEmpty(m.SitioWeb)) { <a href="@m.SitioWeb" target="_blank">@m.SitioWeb</a> }</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary py-0 px-1 me-1" @onclick="() => Editar(m)">✏️</button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-1" @onclick="() => Eliminar(m.MarcaId)">🗑️</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<MarcaDto>? lista;
+    MarcaDto? editando;
+    bool mostrarFormulario;
+    string? mensaje;
+    string tipoMensaje = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+        await Cargar();
+    }
+
+    async Task Cargar() => lista = await Api.GetMarcasAsync() ?? [];
+    void Nuevo() { editando = new(); mostrarFormulario = true; }
+    void Editar(MarcaDto m) { editando = new() { MarcaId = m.MarcaId, Nombre = m.Nombre, PaisOrigen = m.PaisOrigen, SitioWeb = m.SitioWeb }; mostrarFormulario = true; }
+    void Cancelar() { editando = null; mostrarFormulario = false; }
+
+    async Task Guardar()
+    {
+        HttpResponseMessage res = editando!.MarcaId > 0
+            ? await Api.UpdateMarcaAsync(editando.MarcaId, editando)
+            : await Api.CreateMarcaAsync(editando);
+        if (res.IsSuccessStatusCode) { Mostrar("Guardado."); Cancelar(); await Cargar(); }
+        else Mostrar("Error al guardar.", "danger");
+    }
+
+    async Task Eliminar(int id)
+    {
+        var res = await Api.DeleteMarcaAsync(id);
+        if (res.IsSuccessStatusCode) { Mostrar("Eliminado."); await Cargar(); }
+        else Mostrar("No se pudo eliminar.", "danger");
+    }
+
+    void Mostrar(string msg, string tipo = "success") { mensaje = msg; tipoMensaje = tipo; }
+}

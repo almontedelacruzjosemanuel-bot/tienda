@@ -1,0 +1,150 @@
+@page "/clientes"
+@using BonaoSells.Application.DTOs
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Clientes</PageTitle>
+
+@if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">👥 Clientes</h4>
+    <button class="btn btn-sm btn-primary" @onclick="Nuevo">+ Nuevo</button>
+</div>
+
+@if (mensaje != null)
+{
+    <div class="alert alert-@tipoMensaje alert-dismissible py-2">@mensaje
+        <button class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mb-3 border-0 shadow-sm">
+        <div class="card-body">
+            <h6>@(editando?.ClienteId > 0 ? "Editar" : "Nuevo") Cliente</h6>
+            <EditForm Model="editando" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label">Nombre Completo</label>
+                        <InputText @bind-Value="editando!.NombreCompleto" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Documento</label>
+                        <InputText @bind-Value="editando!.DocumentoIdentidad" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Email</label>
+                        <InputText @bind-Value="editando!.Email" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Teléfono</label>
+                        <InputText @bind-Value="editando!.Telefono" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Dirección</label>
+                        <InputText @bind-Value="editando!.Direccion" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Ciudad</label>
+                        <InputSelect @bind-Value="editando!.CiudadId" class="form-select form-select-sm">
+                            <option value="">-- Seleccionar --</option>
+                            @foreach (var c in ciudades)
+                            { <option value="@c.CiudadId">@c.Nombre</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-12 d-flex gap-1">
+                        <button type="submit" class="btn btn-sm btn-success">Guardar</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (lista == null)
+{
+    <p class="text-muted"><em>Cargando...</em></p>
+}
+else if (lista.Count == 0)
+{
+    <p class="text-muted">No hay clientes registrados.</p>
+}
+else
+{
+    <table class="table table-sm table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th><th>Nombre</th><th>Documento</th><th>Email</th><th>Teléfono</th><th>Ciudad</th><th style="width:110px"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in lista)
+            {
+                <tr>
+                    <td>@c.ClienteId</td>
+                    <td>@c.NombreCompleto</td>
+                    <td>@c.DocumentoIdentidad</td>
+                    <td>@c.Email</td>
+                    <td>@c.Telefono</td>
+                    <td>@(ciudades.FirstOrDefault(x => x.CiudadId == c.CiudadId)?.Nombre ?? "-")</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary py-0 px-1 me-1" @onclick="() => Editar(c)">✏️</button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-1" @onclick="() => Eliminar(c.ClienteId)">🗑️</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<ClienteDto>? lista;
+    List<CiudadDto> ciudades = [];
+    ClienteDto? editando;
+    bool mostrarFormulario;
+    string? mensaje;
+    string tipoMensaje = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+        ciudades = await Api.GetCiudadesAsync() ?? [];
+        await Cargar();
+    }
+
+    async Task Cargar() => lista = await Api.GetClientesAsync() ?? [];
+
+    void Nuevo() { editando = new(); mostrarFormulario = true; }
+
+    void Editar(ClienteDto c) { editando = new()
+    {
+        ClienteId = c.ClienteId, NombreCompleto = c.NombreCompleto, DocumentoIdentidad = c.DocumentoIdentidad,
+        Email = c.Email, Telefono = c.Telefono, Direccion = c.Direccion, CiudadId = c.CiudadId, FechaRegistro = c.FechaRegistro
+    }; mostrarFormulario = true; }
+
+    void Cancelar() { editando = null; mostrarFormulario = false; }
+
+    async Task Guardar()
+    {
+        HttpResponseMessage res = editando!.ClienteId > 0
+            ? await Api.UpdateClienteAsync(editando.ClienteId, editando)
+            : await Api.CreateClienteAsync(editando);
+        if (res.IsSuccessStatusCode) { Mostrar("Guardado correctamente."); Cancelar(); await Cargar(); }
+        else Mostrar("Error al guardar.", "danger");
+    }
+
+    async Task Eliminar(int id)
+    {
+        var res = await Api.DeleteClienteAsync(id);
+        if (res.IsSuccessStatusCode) { Mostrar("Eliminado."); await Cargar(); }
+        else Mostrar("No se pudo eliminar.", "danger");
+    }
+
+    void Mostrar(string msg, string tipo = "success") { mensaje = msg; tipoMensaje = tipo; }
+}

@@ -7,10 +7,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// Register HttpClient pointing to API
+// API base URL — both ApiService and AuthService share the same typed client
+var apiBase = new Uri(builder.Configuration["ApiBaseUrl"] ?? "https://localhost:7135/");
+
 builder.Services.AddHttpClient<ApiService>(client =>
 {
-    client.BaseAddress = new Uri("https://localhost:7135/");
+    client.BaseAddress = apiBase;
+});
+
+// AuthService shares the same HttpClient factory
+builder.Services.AddHttpClient<AuthService>(client =>
+{
+    client.BaseAddress = apiBase;
 });
 
 var app = builder.Build();
@@ -19,7 +27,6 @@ var app = builder.Build();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 

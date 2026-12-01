@@ -17,6 +17,18 @@ public class UsuarioService
         _passwordHasher = new PasswordHasher<Usuario>();
     }
 
+    public async Task<string?> Login(string nombreUsuario, string contrasena)
+    {
+        var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.NombreUsuario == nombreUsuario);
+        if (usuario == null) return null;
+        var result = _passwordHasher.VerifyHashedPassword(usuario, usuario.ContrasenaHash, contrasena);
+        if (result == PasswordVerificationResult.Success)
+        {
+            // token generation placeholder – in real app replace with JWT
+            return Guid.NewGuid().ToString();
+        }
+        return null;
+    }
     public async Task<List<UsuarioDto>> ObtenerTodos()
     {
         return await _context.Usuarios

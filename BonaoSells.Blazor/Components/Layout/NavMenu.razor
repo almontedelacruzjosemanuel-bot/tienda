@@ -1,40 +1,76 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
+﻿@inject BonaoSells.Blazor.Components.Services.AuthService Auth
+@inject NavigationManager Nav
+
+<div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">tienda</a>
+        <a class="navbar-brand fw-bold" href="">🏪 BonaoSells</a>
     </div>
 </div>
 
 <input type="checkbox" title="Navigation menu" class="navbar-toggler" />
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
-
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="categorias">
-                <span class="bi bi-folder2-open" aria-hidden="true"></span> Categorías
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="productos">
-                <span class="bi bi-box-seam" aria-hidden="true"></span> Productos
-            </NavLink>
-        </div>
-    </nav>
+    @if (Auth.IsAuthenticated)
+    {
+        <nav class="nav flex-column">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                    🏠 Inicio
+                </NavLink>
+            </div>
+            <hr class="my-1 mx-3 border-secondary" />
+            <small class="text-muted px-3 py-1" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05rem">Catálogo</small>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="categorias">📁 Categorías</NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="marcas">🏷️ Marcas</NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="productos">📦 Productos</NavLink>
+            </div>
+            <hr class="my-1 mx-3 border-secondary" />
+            <small class="text-muted px-3 py-1" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05rem">Personas</small>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="clientes">👥 Clientes</NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="empleados">🧑‍💼 Empleados</NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="proveedores">🏭 Proveedores</NavLink>
+            </div>
+            <hr class="my-1 mx-3 border-secondary" />
+            <small class="text-muted px-3 py-1" style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05rem">Operaciones</small>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="ventas">🛒 Ventas</NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="compras">📋 Compras</NavLink>
+            </div>
+            <hr class="my-1 mx-3 border-secondary" />
+            <div class="nav-item px-3">
+                <button class="nav-link btn btn-link text-danger ps-0" @onclick="Logout">🚪 Cerrar sesión</button>
+            </div>
+        </nav>
+    }
+    else
+    {
+        <nav class="nav flex-column">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="" Match="NavLinkMatch.All">🏠 Inicio</NavLink>
+            </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="register">📝 Registrarse</NavLink>
+            </div>
+        </nav>
+    }
 </div>
 
+@code {
+    void Logout()
+    {
+        Auth.Logout();
+        Nav.NavigateTo("/", forceLoad: true);
+    }
+}

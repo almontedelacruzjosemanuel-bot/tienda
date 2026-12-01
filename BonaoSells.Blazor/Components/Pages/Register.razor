@@ -1,0 +1,55 @@
+@page "/register"
+@using BonaoSells.Blazor.Components.Services
+@using System.ComponentModel.DataAnnotations
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+<h3>Crear nuevo usuario</h3>
+
+<EditForm Model="registerModel" OnValidSubmit="HandleRegister">
+    <DataAnnotationsValidator />
+    <ValidationSummary />
+    <div>
+        <label>Usuario:</label>
+        <InputText @bind-Value="registerModel.Username" class="form-control" />
+        <ValidationMessage For="@(() => registerModel.Username)" />
+    </div>
+    <div>
+        <label>Contraseña:</label>
+        <InputText @bind-Value="registerModel.Password" type="password" class="form-control" />
+        <ValidationMessage For="@(() => registerModel.Password)" />
+    </div>
+    <button type="submit" class="btn btn-primary mt-2">Registrar</button>
+</EditForm>
+
+@if (registerFailed)
+{
+    <p class="text-danger">El registro falló. El usuario podría ya existir.</p>
+}
+
+@code {
+    private class RegisterModel
+    {
+        [Required(ErrorMessage = "El nombre de usuario es obligatorio")]
+        public string Username { get; set; } = string.Empty;
+        [Required(ErrorMessage = "La contraseña es obligatoria")]
+        [MinLength(6, ErrorMessage = "La contraseña debe tener al menos 6 caracteres")]
+        public string Password { get; set; } = string.Empty;
+    }
+    private RegisterModel registerModel = new();
+    private bool registerFailed = false;
+
+    private async Task HandleRegister()
+    {
+        var success = await Auth.RegisterAsync(registerModel.Username, registerModel.Password);
+        if (success)
+        {
+            // after registration, navigate to home (or auto login)
+            Nav.NavigateTo("/");
+        }
+        else
+        {
+            registerFailed = true;
+        }
+    }
+}

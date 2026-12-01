@@ -1,8 +1,16 @@
 @page "/categorias"
 @using BonaoSells.Application.DTOs
 @inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
 
 <h3>Categorías</h3>
+
+@if (!Auth.IsAuthenticated)
+{
+    Nav.NavigateTo("/");
+    return;
+}
 
 @if (categorias == null)
 {
@@ -27,6 +35,11 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Auth.IsAuthenticated)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
         categorias = await Api.GetCategoriasAsync();
     }
 }

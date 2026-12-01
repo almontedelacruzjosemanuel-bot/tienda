@@ -1,0 +1,124 @@
+@page "/categorias"
+@using BonaoSells.Application.DTOs
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Categorías</PageTitle>
+
+@if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">📁 Categorías</h4>
+    <button class="btn btn-sm btn-primary" @onclick="NuevaCategoria">+ Nueva</button>
+</div>
+
+@if (mensaje != null)
+{
+    <div class="alert alert-@tipoMensaje alert-dismissible py-2">@mensaje
+        <button class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mb-3 border-0 shadow-sm">
+        <div class="card-body">
+            <h6 class="card-title">@(editando?.CategoriaId > 0 ? "Editar" : "Nueva") Categoría</h6>
+            <EditForm Model="editando" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <label class="form-label">Nombre</label>
+                        <InputText @bind-Value="editando!.Nombre" class="form-control form-control-sm" placeholder="Nombre" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Descripción</label>
+                        <InputText @bind-Value="editando!.Descripcion" class="form-control form-control-sm" placeholder="Descripción" />
+                    </div>
+                    <div class="col-md-2 d-flex align-items-end gap-1">
+                        <button type="submit" class="btn btn-sm btn-success">Guardar</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (lista == null)
+{
+    <p class="text-muted"><em>Cargando...</em></p>
+}
+else if (lista.Count == 0)
+{
+    <p class="text-muted">No hay categorías registradas.</p>
+}
+else
+{
+    <table class="table table-sm table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th><th>Nombre</th><th>Descripción</th><th style="width:110px"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in lista)
+            {
+                <tr>
+                    <td>@item.CategoriaId</td>
+                    <td>@item.Nombre</td>
+                    <td>@item.Descripcion</td>
+                    <td>
+                        <button class="btn btn-xs btn-outline-primary btn-sm py-0 px-1 me-1" @onclick="() => Editar(item)">✏️</button>
+                        <button class="btn btn-xs btn-outline-danger btn-sm py-0 px-1" @onclick="() => Eliminar(item.CategoriaId)">🗑️</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    List<CategoriaDto>? lista;
+    CategoriaDto? editando;
+    bool mostrarFormulario;
+    string? mensaje;
+    string tipoMensaje = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+        await Cargar();
+    }
+
+    async Task Cargar() => lista = await Api.GetCategoriasAsync() ?? [];
+
+    void NuevaCategoria() { editando = new(); mostrarFormulario = true; }
+
+    void Editar(CategoriaDto c) { editando = new() { CategoriaId = c.CategoriaId, Nombre = c.Nombre, Descripcion = c.Descripcion }; mostrarFormulario = true; }
+
+    void Cancelar() { editando = null; mostrarFormulario = false; }
+
+    async Task Guardar()
+    {
+        HttpResponseMessage res;
+        if (editando!.CategoriaId > 0)
+            res = await Api.UpdateCategoriaAsync(editando.CategoriaId, editando);
+        else
+            res = await Api.CreateCategoriaAsync(editando);
+
+        if (res.IsSuccessStatusCode) { Mostrar("Guardado correctamente."); Cancelar(); await Cargar(); }
+        else Mostrar("Error al guardar.", "danger");
+    }
+
+    async Task Eliminar(int id)
+    {
+        var res = await Api.DeleteCategoriaAsync(id);
+        if (res.IsSuccessStatusCode) { Mostrar("Eliminado."); await Cargar(); }
+        else Mostrar("No se pudo eliminar.", "danger");
+    }
+
+    void Mostrar(string msg, string tipo = "success") { mensaje = msg; tipoMensaje = tipo; }
+}

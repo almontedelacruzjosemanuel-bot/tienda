@@ -1,0 +1,178 @@
+@page "/ventas"
+@using BonaoSells.Application.DTOs
+@inject ApiService Api
+@inject AuthService Auth
+@inject NavigationManager Nav
+@rendermode InteractiveServer
+
+<PageTitle>Ventas</PageTitle>
+
+@if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">🛒 Ventas</h4>
+    <button class="btn btn-sm btn-primary" @onclick="Nuevo">+ Nueva Venta</button>
+</div>
+
+@if (mensaje != null)
+{
+    <div class="alert alert-@tipoMensaje alert-dismissible py-2">@mensaje
+        <button class="btn-close" @onclick="() => mensaje = null"></button>
+    </div>
+}
+
+@if (mostrarFormulario)
+{
+    <div class="card mb-3 border-0 shadow-sm">
+        <div class="card-body">
+            <h6>@(editando?.VentaId > 0 ? "Editar" : "Nueva") Venta</h6>
+            <EditForm Model="editando" OnValidSubmit="Guardar">
+                <DataAnnotationsValidator />
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <label class="form-label">Cliente</label>
+                        <InputSelect @bind-Value="editando!.ClienteId" class="form-select form-select-sm">
+                            <option value="0">-- Seleccionar --</option>
+                            @foreach (var c in clientes)
+                            { <option value="@c.ClienteId">@c.NombreCompleto</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Empleado</label>
+                        <InputSelect @bind-Value="editando!.EmpleadoId" class="form-select form-select-sm">
+                            <option value="0">-- Seleccionar --</option>
+                            @foreach (var e in empleados)
+                            { <option value="@e.EmpleadoId">@e.Nombre @e.Apellido</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Método Pago</label>
+                        <InputSelect @bind-Value="editando!.MetodoPagoId" class="form-select form-select-sm">
+                            <option value="">-- Seleccionar --</option>
+                            @foreach (var mp in metodosPago)
+                            { <option value="@mp.MetodoPagoId">@mp.Nombre</option> }
+                        </InputSelect>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Comprobante Fiscal</label>
+                        <InputText @bind-Value="editando!.ComprobanteFiscal" class="form-control form-control-sm" placeholder="B01-..." />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Subtotal</label>
+                        <InputNumber @bind-Value="editando!.Subtotal" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">ITBIS</label>
+                        <InputNumber @bind-Value="editando!.Itbis" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Total</label>
+                        <InputNumber @bind-Value="editando!.Total" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12 d-flex gap-1">
+                        <button type="submit" class="btn btn-sm btn-success">Guardar</button>
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="Cancelar">Cancelar</button>
+                    </div>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (lista == null)
+{
+    <p class="text-muted"><em>Cargando...</em></p>
+}
+else if (lista.Count == 0)
+{
+    <p class="text-muted">No hay ventas registradas.</p>
+}
+else
+{
+    <table class="table table-sm table-hover">
+        <thead class="table-dark">
+            <tr>
+                <th>#</th><th>Fecha</th><th>Cliente</th><th>Empleado</th><th>Comprobante</th>
+                <th class="text-end">Subtotal</th><th class="text-end">ITBIS</th><th class="text-end">Total</th><th style="width:110px"></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var v in lista)
+            {
+                <tr>
+                    <td>@v.VentaId</td>
+                    <td>@v.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@(clientes.FirstOrDefault(c => c.ClienteId == v.ClienteId)?.NombreCompleto ?? v.ClienteId.ToString())</td>
+                    <td>@(empleados.FirstOrDefault(e => e.EmpleadoId == v.EmpleadoId) is { } emp ? $"{emp.Nombre} {emp.Apellido}" : v.EmpleadoId.ToString())</td>
+                    <td><code>@v.ComprobanteFiscal</code></td>
+                    <td class="text-end">@v.Subtotal.ToString("N2")</td>
+                    <td class="text-end">@v.Itbis.ToString("N2")</td>
+                    <td class="text-end fw-bold">@v.Total.ToString("N2")</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary py-0 px-1 me-1" @onclick="() => Editar(v)">✏️</button>
+                        <button class="btn btn-sm btn-outline-danger py-0 px-1" @onclick="() => Eliminar(v.VentaId)">🗑️</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="table-secondary fw-bold">
+                <td colspan="7" class="text-end">Total General:</td>
+                <td class="text-end">@lista.Sum(v => v.Total).ToString("N2")</td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+}
+
+@code {
+    List<VentaDto>? lista;
+    List<ClienteDto> clientes = [];
+    List<EmpleadoDto> empleados = [];
+    List<MetodoPagoDto> metodosPago = [];
+    VentaDto? editando;
+    bool mostrarFormulario;
+    string? mensaje;
+    string tipoMensaje = "success";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/"); return; }
+        await Task.WhenAll(Cargar(), CargarAuxiliares());
+    }
+
+    async Task Cargar() => lista = await Api.GetVentasAsync() ?? [];
+    async Task CargarAuxiliares()
+    {
+        clientes = await Api.GetClientesAsync() ?? [];
+        empleados = await Api.GetEmpleadosAsync() ?? [];
+        metodosPago = await Api.GetMetodosPagoAsync() ?? [];
+    }
+
+    void Nuevo() { editando = new() { Fecha = DateTime.Now }; mostrarFormulario = true; }
+    void Editar(VentaDto v) { editando = new()
+    {
+        VentaId = v.VentaId, ClienteId = v.ClienteId, EmpleadoId = v.EmpleadoId,
+        Fecha = v.Fecha, Total = v.Total, Subtotal = v.Subtotal, Itbis = v.Itbis,
+        ComprobanteFiscal = v.ComprobanteFiscal, MetodoPagoId = v.MetodoPagoId
+    }; mostrarFormulario = true; }
+    void Cancelar() { editando = null; mostrarFormulario = false; }
+
+    async Task Guardar()
+    {
+        HttpResponseMessage res = editando!.VentaId > 0
+            ? await Api.UpdateVentaAsync(editando.VentaId, editando)
+            : await Api.CreateVentaAsync(editando);
+        if (res.IsSuccessStatusCode) { Mostrar("Guardado."); Cancelar(); await Cargar(); }
+        else Mostrar("Error al guardar.", "danger");
+    }
+
+    async Task Eliminar(int id)
+    {
+        var res = await Api.DeleteVentaAsync(id);
+        if (res.IsSuccessStatusCode) { Mostrar("Eliminado."); await Cargar(); }
+        else Mostrar("No se pudo eliminar.", "danger");
+    }
+
+    void Mostrar(string msg, string tipo = "success") { mensaje = msg; tipoMensaje = tipo; }
+}
